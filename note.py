@@ -1,106 +1,257 @@
 import json
 import os
 
-DATA_FILE = "notes.json"
+DATA_FILE = 'notes.json'
 
-def load():
-    if not os.path.exists(DATA_FILE):
-        return {}
-    with open(DATA_FILE, 'r') as file:
-        try:
-            return json.load(file)
-        except json.JSONDecodeError:
-            return {}
 
-def save(notes):
-    with open(DATA_FILE, 'w') as file:
-        json.dump(notes, file, indent=4)
 
-def add():
-    title = input("\nEnter note title: ").strip()
-    if not title:
-        print("Title cannot be empty!")
-        return
-    print("\033[2J\033[H", end="")
-    print("PYTHON NOTE APP\nTo finish and save, type 'SAVE' on new line and press Enter.")
-    print(f"\n\U0001F4CC Title: {title}\n\U0001F4C4 Content:\n")
+class Notebook:
+    def __init__(self):
+        self.data_file = DATA_FILE
+        self.content = []
 
-    lines = []
-    while True:
-        line = input()
-        if line.strip() == "SAVE":
-            break
-        lines.append(line)
+    def load_notes(self):
+        if os.path.exists(self.data_file):
+            with open(self.data_file, 'r') as file:
+                return json.load(file)
+        else:
+            return []
 
-    content = "\n".join(lines)
-    
-    notes = load()
-    notes[title] = content
-    save(notes)
-    print(f"Note '{title}' added successfully!")
+    def retrieve_note(self, note_id):
+        notes = self.load_notes()
+        for index, note in enumerate(notes):
+            if note['id'] == note_id:
+                note_lines = []
+                # Seperate note content by lines.
+                for i, line in enumerate(note['content'].splitlines(), start=1):
+                    note_lines.append(line)
+                return note['title'], note_lines, index
+        self.message("Note not found!")
+        return None, None, None
 
-def view():
-    notes = load()
-    if not notes:
-        print("\nNo notes found.")
-        print(f"\n\U0001F4C4 ") # emoji page up
-        return
-    print("\n--- Your Notes ---")
-    for title, content in notes.items():
-        print(f"\n\U0001F4CC Title: {title}") # emoji push pin
-        print(f"\U0001F4C4 Content:\n{content}")
-    print("------------------")
+    def save(self, content):
+        with open(self.data_file, 'w') as file:
+            json.dump(content, file, indent=4)
 
-def delete():
-    title = input("\nEnter the title of the note to delete: ").strip()
-    notes = load()
-    if title in notes:
-        del notes[title]
-        save(notes)
-        print(f"Note '{title}' deleted successfully!")
-    else:
-        print("Note not found.")
+    def list_notes(self):
+        notes = self.load_notes()
+        if notes:
+            for note in notes:
+                print(f"{note['id']:<3}| {note['title']}")
+        else:
+            print("No notes availble")
 
-def edit():
-    title = input("\nEnter the title of the note to edit: ").strip()
-    notes = load()
-    if title in notes:
-        note_content = notes[title]
-        print(f"\n\U0001F4CC Title: {title}") 
+    def print_header(self, title):
+        print("\033[2J\033[H", end="")
+        print(f"\U0001F4CC Title  : {title}") 
         print(f"\U0001F4C4 Content:\n")
 
-        num = 1
+    def print_by_lines(self, content, numbered=False):
+        for index, line in enumerate(content, start=1):
+            if numbered:
+                print(f"{index:<3}| {line}")
+            else:
+                print(line)
+
+    def add(self, title):
+        def generate_id(notes):
+            if len(notes) == 0:
+                # ID for initial note
+                return 1
+            else:
+                ids = []
+                for index, note in enumerate(notes):
+                    ids.append(note['id'])
+                id = max(ids)+1
+                return id
+
+        print("\033[2J\033[H", end="")
+        print("TERMINAL NOTES\nTo finish and save, type 'SAVE' on new line and press Enter.")
+        print(f"\n\U0001F4CC Title: {title}\n\U0001F4C4 Content:\n")
+
+        lines = []
+        while True:
+            line = input()
+            if line.strip() == "SAVE":
+                break
+            lines.append(line)
+
+        content = '\n'.join(lines)
+        
+        notes = self.load_notes()
+        
+        new_note = {
+            "id":generate_id(notes),
+            "title":title,
+            "content":content
+        }
+
+        notes.append(new_note)
+        self.save(notes)
+        get = input(f"\n'{title}' saved successfully!\nPress 'ENTER' to continue.")
+
+    def append(self, index, title, content):
+        print(f"\nAppend to note '{title}':")
+        get = input("To finish and save, type 'SAVE' on new line and press Enter.\n'CANCEL' to cancel edit. Press 'ENTER' to continue.")
+
+        self.print_header(title)
+        self.print_by_lines(content)
+        
+        while True:
+            line = input()
+            if line.strip() == 'SAVE':
+                entry = '\n'.join(content)
+                notes = self.load_notes()
+                notes[index]['content'] = entry
+                self.save(notes)
+                get = input(f"\nChanges in '{title}' is saved!\nPress 'ENTER' to continue.")
+                break
+            elif line.strip() == 'CANCEL':
+                get = input(f"\n'{title}' no changes was made.\nPress 'ENTER' to continue.")
+                break
+
+            # Append new line to content
+            content.append(line)
+
+    def delete(self, note_id):
+        notes = self.load_notes()        
+        title, content, index = self.retrieve_note(note_id)
+        if not notes:
+            return        
+        content_entry = '\n'.join(content)
+
+        consent = input(f"\nDelete '{title}'? [Y/N] : ").lower().strip()
+        if not consent:
+            self.message("Operation canceled!")
+            return
+        elif consent == "y":  
+            data = {
+                "title":title,
+                "content":content_entry
+            }
+
+            bin_file = 'bin.json'
+
+            with open(bin_file, 'w') as file:
+                json.dump(data, file, indent=4)
+
+            del notes[index]
+            self.save(notes)
+            self.message("Note deleted.")
+
+    def edit(self, note_id):
+        title, content, index = self.retrieve_note(note_id)        
+        if title:
+            self.print_header(title)
+
+            self.print_by_lines(content, numbered=True)
+
+            option = input(f"\n> append \u00B7 edit <line number> \u00B7 insert <line_number> \ndelete <line_number>\n \ntn: ")
+
+            if option == 'append':
+                self.append(index, title, content)
+
+            else:
+                entry = option.split()
+                if len(entry) > 1:
+                    action = entry[0]
+                    line_number = entry[1]
+            
+                    if action == 'edit':
+                        self.edit_line(index, content, line_number)
+
+    def edit_line(self, index, content, line_number=None):
+        if not line_number:
+            line_number = input("Input line number to edit: ")
+        line_active = int(line_number)-1
+        print(f"\nEditing line number {line_number}")
+        print(f"Current entry : {content[line_active]}")
+        new_data = input("New entry     : ") 
+        content[line_active] = new_data
+            
+        print("")
+        for line in content:
+            print(line)
+        print("")
+
+        notes = self.load_notes()
+        notes[index]['content'] = '\n'.join(content)
+
+        self.save(notes)
+        get = input("Changes saved. Press 'ENTER' to continue.")
+
+    def view(self, note_id):
+        title, content, index = self.retrieve_note(note_id)        
+        if title:
+            self.print_header(title)
+
+            self.print_by_lines(content, numbered=False)
+
+            option = input(f"\n> append \u00B7 edit \u00B7 delete \n\ntn: ")
+
+            if option == 'append':
+                self.append(index, title, content)
+            elif option == 'edit':
+                self.edit(note_id)
+            elif option == 'delete':
+                self.delete(note_id)
+
+    def user_input(self):
+        user_input = input("tn: ").strip()
+        if user_input:
+            entry = user_input.split()
+            if len(entry) > 1:
+                action = entry[0]
+                try:
+                    note_id = int(entry[1])
+                except ValueError:
+                    note_id = False            
+        
+                if action == 'add':
+                    title = user_input[4:]
+                    self.add(title)
+
+                elif action == 'delete':
+                    if note_id:
+                        self.delete(note_id)
+                    else:
+                        self.message("'id' must be a number.")
+
+                elif action == 'edit':                    
+                    if note_id:
+                        self.edit(note_id)
+                    else:
+                        self.message("'id' must be a number.")
+
+                elif action == 'view':
+                    if note_id:
+                        self.view(note_id)
+                    else:                    
+                        self.message("'id' must be a number.")
+
+            elif user_input == 'exit':
+                exit()
+
+    def display(self):
+        while True:
+            try:
+                print("\033[2J\033[H", end="")
+                print(f"\n{" "*19}TERMINAL NOTES\n{'-'*56}")
+
+                self.list_notes()
+
+                print(f"{'-'*56}")
+                print("> add <title> \u00B7 list \u00B7 view <id> \u00B7 edit <id> \n delete <id> \u00B7 search <query> \u00B7 config \u00B7 help \u00B7 exit\n")
                 
-        lines = note_content.strip()
-        for line in lines:
-            print(f"{num}{'|':>3}{line}")
-            num += 1
+                self.user_input()                    
 
-        option = input("Edit options : [1] Append new line [2] Rewrite All [3] Edit by line\n Selection: ")
+            except (KeyboardInterrupt, EOFError):
+                exit()
 
+    def message(self, message):
+       get = input(f"\n{message}\nPress 'ENTER' to continue.")
+        
 
-    else:
-        print("Note not found.")
-
-def main():
-    print("\033[2J\033[H", end="")    # Clears the screen
-    while True:
-        print("\n=== PYTHON NOTE APP ===")
-        print("1. Add Note\n2. View Note\n3. Edit Note \n4. Delete Note\n5. Exit")
-        selection = input("Choose an option (1-5): ").strip()
-        if selection == '1':
-            add()        
-        elif selection == '2':
-            view()
-        elif selection == '3':
-            edit()
-        elif selection == '4':
-            delete()      
-        elif selection == '5':
-            break
-        else:
-            print("Invalid selection. Please try again.")
-
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    notebook = Notebook()
+    notebook.display()
