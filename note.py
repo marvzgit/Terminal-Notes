@@ -8,7 +8,6 @@ DATA_FILE = 'notes.json'
 class Notebook:
     def __init__(self):
         self.data_file = DATA_FILE
-        self.content = []
 
     def load_notes(self):
         if os.path.exists(self.data_file):
@@ -146,7 +145,7 @@ class Notebook:
 
             self.print_by_lines(content, numbered=True)
 
-            option = input(f"\n> append \u00B7 edit <line number> \u00B7 insert <line_number> \ndelete <line_number>\n \ntn: ")
+            option = input(f"\n> append \u00B7 edit <line number> \u00B7 insert <line_number>\ndelete <line_number>\n \ntn: ")
 
             if option == 'append':
                 self.append(index, title, content)
@@ -155,10 +154,13 @@ class Notebook:
                 entry = option.split()
                 if len(entry) > 1:
                     action = entry[0]
-                    line_number = entry[1]
+                    line_number = int(entry[1])
             
                     if action == 'edit':
                         self.edit_line(index, content, line_number)
+
+                    elif action == 'insert':
+                        self.insert_line(title, index, content, line_number)
 
     def edit_line(self, index, content, line_number=None):
         if not line_number:
@@ -179,6 +181,36 @@ class Notebook:
 
         self.save(notes)
         get = input("Changes saved. Press 'ENTER' to continue.")
+
+    def insert_line(self, title, index, content, line_number):
+        if line_number < 1:
+            self.message("Line should start at 1.")
+            return
+        if line_number > len(content):
+            self.message("Line out of range!")
+            return
+        
+        print("\033[2J\033[H", end="")
+        print("TERMINAL NOTES\nTo finish and save, type 'SAVE' on new line and press Enter.")
+        print(f"\n\U0001F4CC Title: {title}\n\U0001F4C4 Content:\n")
+        print(f"Inserting new line before line {line_number}.")
+        while True:
+            line = input()
+            if line.strip() == 'SAVE':
+                entry = '\n'.join(content)
+                notes = self.load_notes()
+                notes[index]['content'] = entry
+                self.save(notes)
+                get = input(f"\nChanges in '{title}' is saved!\nPress 'ENTER' to continue.")
+                break
+            elif line.strip() == 'CANCEL':
+                get = input(f"\n'{title}' no changes was made.\nPress 'ENTER' to continue.")
+                break
+
+            # Append new line to content
+            content.insert(int(line_number)-1, line)
+        
+        
 
     def view(self, note_id):
         title, content, index = self.retrieve_note(note_id)        
@@ -228,6 +260,9 @@ class Notebook:
                         self.view(note_id)
                     else:                    
                         self.message("'id' must be a number.")
+            
+            elif user_input == 'sort':
+                self.sort_notes()
 
             elif user_input == 'exit':
                 exit()
@@ -241,16 +276,35 @@ class Notebook:
                 self.list_notes()
 
                 print(f"{'-'*56}")
-                print("> add <title> \u00B7 list \u00B7 view <id> \u00B7 edit <id> \n delete <id> \u00B7 search <query> \u00B7 config \u00B7 help \u00B7 exit\n")
+                print("> add <title> \u00B7 list \u00B7 view <id> \u00B7 edit <id> \n delete <id> \u00B7 search <query> \u00B7 config \u00B7 help \u00B7 sort \nexit\n")
                 
                 self.user_input()                    
 
             except (KeyboardInterrupt, EOFError):
                 exit()
 
-    def message(self, message):
+    def message(self, message=None):
        get = input(f"\n{message}\nPress 'ENTER' to continue.")
+    
+    def sort_notes(self):
+        notes = self.load_notes()
+        note_titles = []
+        sorted_notes = [None] * len(notes)
         
+        for note in notes:
+            note_titles.append(note['title'])
+        
+        note_titles.sort(key=str.lower)
+        
+        for index, note in enumerate(notes, start=1):
+            i = note_titles.index(note['title'])
+            sorted_notes[i] = note
+
+        self.save(sorted_notes)
+        
+        self.message("Sorted!")
+
+
 
 if __name__ == '__main__':
     notebook = Notebook()
