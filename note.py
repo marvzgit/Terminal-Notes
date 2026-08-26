@@ -40,6 +40,11 @@ class Notebook:
         else:
             print("No notes availble")
 
+    def update(self, index, new_data):
+        notes = self.load_notes()
+        notes[index]['content'] = '\n'.join(new_data)
+        self.save(notes)
+
     def print_header(self, title):
         print("\033[2J\033[H", end="")
         print(f"\U0001F4CC Title  : {title}") 
@@ -138,6 +143,18 @@ class Notebook:
             self.save(notes)
             self.message("Note deleted.")
 
+    def delete_line(self, index, content, line_number=None):
+        line = line_number-1
+        print(f"\nThis line will be deleted :\nLine {line_number} : {content[line]}")
+        entry = input("\nDelete this line? [Y/N] : ").lower()
+
+        if entry == 'y':
+            del content[line]
+            self.update(index, content)            
+            self.message("Line 2 deleted.")
+        else:
+            self.message("Operation cancelled! No changes was made.")
+
     def edit(self, note_id):
         title, content, index = self.retrieve_note(note_id)        
         if title:
@@ -156,13 +173,16 @@ class Notebook:
                     action = entry[0]
                     line_number = int(entry[1])
             
-                    if action == 'edit':
-                        self.edit_line(index, content, line_number)
+                    if action == 'delete':
+                        self.delete_line(index, content, line_number)
+
+                    elif action == 'edit':
+                        self.edit_line(index, title, content, line_number)
 
                     elif action == 'insert':
-                        self.insert_line(title, index, content, line_number)
+                        self.insert_line(index, title, content, line_number)
 
-    def edit_line(self, index, content, line_number=None):
+    def edit_line(self, index, title, content, line_number=None):
         if not line_number:
             line_number = input("Input line number to edit: ")
         line_active = int(line_number)-1
@@ -170,19 +190,19 @@ class Notebook:
         print(f"Current entry : {content[line_active]}")
         new_data = input("New entry     : ") 
         content[line_active] = new_data
-            
-        print("")
+
+        self.print_header(title)
         for line in content:
             print(line)
-        print("")
 
-        notes = self.load_notes()
-        notes[index]['content'] = '\n'.join(content)
+        confirm = input("\nSave changes? [Y/N] : ").strip().lower()
+        if confirm == 'y':
+            self.update(index, content)
+            self.message("Changes saved.")
+        else:
+            self.message("Operation cancelled! No changes was made.")
 
-        self.save(notes)
-        get = input("Changes saved. Press 'ENTER' to continue.")
-
-    def insert_line(self, title, index, content, line_number):
+    def insert_line(self, index, title, content, line_number):
         if line_number < 1:
             self.message("Line should start at 1.")
             return
@@ -210,8 +230,6 @@ class Notebook:
             # Append new line to content
             content.insert(int(line_number)-1, line)
         
-        
-
     def view(self, note_id):
         title, content, index = self.retrieve_note(note_id)        
         if title:
